@@ -46,22 +46,23 @@ Pak-Austria Fachhochschule: Institute of Applied Sciences and Technology\par}
 \end{titlepage}
 
 \begin{abstract}
-Roman Urdu has no standard spelling, so one word appears in many written forms. We compare two subword tokenization algorithms, Byte-Pair Encoding (BPE) and WordPiece, on 19{,}489 Roman Urdu social media sentences. We train each algorithm at four vocabulary sizes (1k, 4k, 8k and 16k) and measure unknown-token rate, fertility, spelling-variant consistency and downstream sentiment classification performance. BPE produces slightly fewer tokens per word than WordPiece at every vocabulary size. Neither algorithm produces unknown tokens on the cleaned text. Both algorithms split spelling variants inconsistently, and consistency falls as the vocabulary grows, because frequent variants become separate whole-word tokens. Downstream, the best subword tokenizers (WordPiece-4k: 63.37 macro F1; BPE-16k: 63.26) perform about the same as a plain word-level baseline (63.13). For Roman Urdu, the choice between BPE and WordPiece matters less than the vocabulary size, and subword tokenization alone does not solve spelling variation. A stronger classifier that combines word and character n-grams reaches 67.93\% accuracy on the 3-class task and 80.70\% on positive vs.\ negative.
+Roman Urdu has no standard spelling, so one word appears in many written forms. We compare two subword tokenization algorithms, Byte-Pair Encoding (BPE) and WordPiece, on 19{,}489 Roman Urdu social media sentences. We train each algorithm at four vocabulary sizes (1k, 4k, 8k and 16k) and measure unknown-token rate, fertility, spelling-variant consistency and downstream sentiment classification performance. BPE produces slightly fewer tokens per word than WordPiece at every vocabulary size. Neither algorithm produces unknown tokens on the cleaned text. Both algorithms split spelling variants inconsistently, and consistency falls as the vocabulary grows, because frequent variants become separate whole-word tokens. Downstream, the best subword tokenizers (WordPiece-4k: 63.37 macro F1; BPE-16k: 63.26) perform about the same as a plain word-level baseline (63.13). For Roman Urdu, the choice between BPE and WordPiece matters less than the vocabulary size, and subword tokenization alone does not solve spelling variation. A stronger classifier that combines word and character n-grams reaches 67.93\% accuracy on the 3-class task and 80.70\% on positive vs.\ negative, but its answers still depend on spelling: when half of the respellable words in a comment are respelled, 7.4\% of its 3-class predictions change. We therefore build a spelling fixer that learns groups of spellings from the training text without labels. It lowers this figure to 3.2\%, and accuracy on the original comments stays about the same.
 \end{abstract}
 
 \section{Introduction}
 Roman Urdu is Urdu written in the Latin script. It is common on social media and in chat applications, but it has no standard spelling. For example, ``no'' appears as \textit{nahi}, \textit{nahin}, \textit{nai} and \textit{nhi}. This variation makes the vocabulary large and sparse.
 
-Subword tokenizers split rare words into smaller, frequent pieces. The two most common algorithms are BPE~\cite{sennrich2016} and WordPiece~\cite{schuster2012}. BERT uses WordPiece~\cite{devlin2019}, and GPT-style models use BPE. This project measures how these two algorithms behave on noisy Roman Urdu text. We answer four research questions:
+Subword tokenizers split rare words into smaller, frequent pieces. The two most common algorithms are BPE~\cite{sennrich2016} and WordPiece~\cite{schuster2012}. BERT uses WordPiece~\cite{devlin2019}, and GPT-style models use BPE. This project measures how these two algorithms behave on noisy Roman Urdu text, and then builds and tests a spelling fixer for the problem that they leave open. We answer five research questions:
 \begin{enumerate}[label=\textbf{RQ\arabic*.},leftmargin=*]
   \item Which algorithm gives lower unknown-token rate and fertility on Roman Urdu?
   \item How does vocabulary size change the results for each algorithm?
   \item Which algorithm splits spelling variants of the same word more consistently?
   \item Do differences in tokenization affect downstream classification?
+  \item Can a spelling fixer learned from unlabeled text make sentiment predictions more stable when the spelling changes?
 \end{enumerate}
 
 \section{Related Work}
-Sennrich et al.~\cite{sennrich2016} introduced BPE for neural machine translation. BPE starts from characters and repeatedly merges the most frequent adjacent pair. Schuster and Nakajima~\cite{schuster2012} introduced WordPiece. WordPiece also merges pairs, but it picks the merge that most increases the likelihood of the training data. Kudo and Richardson~\cite{kudo2018} released SentencePiece, a language-independent toolkit for subword tokenization. Rust et al.~\cite{rust2021} showed that tokenizer quality, measured with fertility and the proportion of continued words, affects the performance of multilingual models. We use their metrics in this study. Sharf~\cite{sharf2018} released the Roman Urdu dataset that we use.
+Sennrich et al.~\cite{sennrich2016} introduced BPE for neural machine translation. BPE starts from characters and repeatedly merges the most frequent adjacent pair. Schuster and Nakajima~\cite{schuster2012} introduced WordPiece. The original WordPiece also merges pairs, but it picks the merge that most increases the likelihood of the training data. The implementation we use behaves differently (see Section~\ref{sec:training}). Kudo and Richardson~\cite{kudo2018} released SentencePiece, a language-independent toolkit for subword tokenization. Rust et al.~\cite{rust2021} showed that tokenizer quality, measured with fertility and the proportion of continued words, affects the performance of multilingual models. We use their metrics in this study. Sharf~\cite{sharf2018} released the Roman Urdu dataset that we use.
 
 \section{Dataset}
 We use the UCI Roman Urdu Data Set~\cite{sharf2018}. The raw file has 20{,}229 sentences. We apply light cleaning so that the natural spelling noise stays in the data:
@@ -90,7 +91,10 @@ Test (20\%) & & & & 3{,}898 \\
 
 \section{Method}
 \subsection{Tokenizer Training}
+\label{sec:training}
 We use the HuggingFace \texttt{tokenizers} library. For BPE and for WordPiece we train tokenizers with vocabulary sizes of 1k, 4k, 8k and 16k on the training split. This gives 8 tokenizers. All of them use the same whitespace pre-tokenizer, so the algorithm and the vocabulary size are the only differences.
+
+The WordPiece trainer in this library appears to choose merges by pair frequency, like BPE, and not by likelihood. We checked this by training BPE with the \texttt{\#\#} continuation prefix: its vocabulary shares 991 of 1{,}000 entries with WordPiece at 1k and 3{,}959 of 4{,}000 at 4k. Our comparison therefore mainly measures the effect of the \texttt{\#\#} prefix and of WordPiece's greedy longest-match segmentation.
 
 \subsection{Intrinsic Metrics}
 Each tokenizer is applied to the test split. We compute:
@@ -106,6 +110,20 @@ We list 16 common Roman Urdu words with 3 or 4 spelling variants each (for examp
 
 \subsection{Downstream Classification}
 For each tokenizer we convert sentences to subword tokens and train a TF-IDF and Logistic Regression sentiment classifier with \texttt{scikit-learn}. We report accuracy and macro F1-score on the test split. As a baseline we use the same classifier on plain word-level TF-IDF features.
+
+\subsection{Spelling Fixer}
+\label{sec:fixer}
+The spelling fixer (\texttt{normalize.py}) replaces each word with the most common spelling of that word. It learns from the training split only and does not use the sentiment labels. Words are processed from most to least frequent, and each word is compared only with spellings that were already accepted, so groups cannot chain together. A word joins an existing spelling when three checks pass:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Same consonants.} The two words have the same consonant skeleton and the same type of final vowel. For example, \textit{bht}, \textit{boht} and \textit{bohat} all reduce to b, h, t. The final vowel is kept because it marks gender and number (\textit{karta}, \textit{karti}, \textit{karte}).
+  \item \textbf{Small spelling distance.} We use a weighted edit distance in which dropped vowels, a dropped \textit{h} and doubled letters are cheap.
+  \item \textbf{Similar context.} The words appear among similar neighboring words. We measure this with word vectors built from co-occurrence counts (PPMI and truncated SVD). This check is relaxed for rare words, because their contexts are too few to compare.
+\end{enumerate}
+Words that were not seen in training are mapped to a known spelling only when they are very close to exactly one candidate. The thresholds were chosen on a separate development list. The 16 word groups used for the consistency metric were not used for tuning and serve as a held-out test.
+
+\subsection{Robustness Test}
+\label{sec:robustness}
+Accuracy alone does not show whether a model depends on spelling. We therefore respell the test comments and count how many predictions change (the \emph{flip rate}). A word is \emph{respellable} when we have another spelling for it. We use two sources of respellings: \emph{attested} spellings, compiled by hand from the training text, and \emph{rule-made} spellings, which follow general habits such as dropping a short vowel or writing \textit{ee} as \textit{i}. We respell 25\%, 50\% and 100\% of the respellable words, with three random seeds each. At 50\% with attested spellings, about 11\% of all words change. We compare the best classifier with and without the spelling fixer, and compute 95\% confidence intervals with a paired bootstrap over comments.
 
 \section{Results}
 \subsection{Intrinsic Metrics}
@@ -226,19 +244,62 @@ Word 1--2 + character 2--5 grams + LinearSVC & \textbf{67.93} & \textbf{66.79} &
 
 Combining word and character n-grams gives the best result on both tasks: 67.93\% accuracy with three classes (+3.15 points over the baseline) and 80.70\% with two classes. The 3-class task stays below 70\% for two reasons. The neutral class overlaps with both positive and negative, and many labels in the dataset are noisy: for example, a political complaint is labeled positive and a prayer for a happy life is labeled negative. All of these models count n-grams without full word order, so some negations are still missed (\textit{acha nahi tha}, ``it was not good'', is still predicted positive).
 
+\subsection{Spelling Fixer}
+On the training split the fixer finds 4{,}591 groups of spellings and reduces the vocabulary from 27{,}688 to 20{,}719 distinct words. Examples of learned groups are \textit{ziada / ziyadah / zyada} (written as \textit{ziyada}) and \textit{chahye / chaheye / chaiye} (written as \textit{chahiye}). On the 16 held-out word groups it joins 25 of 54 pairs of spellings (46.3\%). Without the fixer no pair is joined.
+
+The fixer also makes mistakes. It does not join \textit{nai} and \textit{nahin} to \textit{nahi}, and it wrongly changes \textit{kya} (``what'') to \textit{kiya} (``did'') and \textit{main} to \textit{mein}.
+
+\subsection{Robustness to Respelling}
+Table~\ref{tab:robustness} and Figure~\ref{fig:robustness} show how many predictions change when the comments are respelled. For example, the test comment \textit{mujhe dhehli dhali t shirts aur jeans pasand hain} (``I like loose t-shirts and jeans'') is predicted positive. With three words respelled (\textit{mujhy}, \textit{aor}, \textit{hyn}) the prediction becomes negative. With the fixer both versions are predicted positive.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llrrrr}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{Flip rate (\%)}} & & \\
+\cmidrule(lr){3-4}
+\textbf{Task} & \textbf{Respellings} & \textbf{No fixer} & \textbf{Fixer} & \textbf{Change} & \textbf{95\% interval} \\
+\midrule
+3-class & attested, 25\%  & 4.18  & 1.66 & $-2.52$ & $-3.01$ to $-2.05$ \\
+3-class & attested, 50\%  & 7.38  & 3.18 & $-4.20$ & $-4.81$ to $-3.55$ \\
+3-class & attested, 100\% & 12.48 & 5.97 & $-6.51$ & $-7.43$ to $-5.57$ \\
+3-class & rule-made, 50\% & 7.89  & 5.31 & $-2.58$ & $-3.29$ to $-1.91$ \\
+\midrule
+2-class & attested, 50\%  & 4.55  & 2.43 & $-2.12$ & $-2.77$ to $-1.49$ \\
+2-class & rule-made, 50\% & 5.21  & 3.55 & $-1.66$ & $-2.39$ to $-0.92$ \\
+\bottomrule
+\end{tabular}
+\caption{Share of test comments whose predicted label changes after respelling. The change is in percentage points. All rates are in \texttt{results/robustness.csv}.}
+\label{tab:robustness}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{results/robustness.png}
+\caption{Flip rate against the share of respellable words that were respelled. Here \texttt{normalizer} is the spelling fixer and \texttt{best\_model} is the best classifier in Table~\ref{tab:classifiers}. Error bars show the spread over three seeds.}
+\label{fig:robustness}
+\end{figure}
+
+The fixer lowers the flip rate in every setting we tested. With attested spellings the flip rate falls by about half. With rule-made spellings it falls by about a third. Accuracy on the original comments changes from 67.93\% to 68.52\% (3-class) and from 80.70\% to 81.16\% (2-class). Both intervals include zero ($-0.44$ to $+1.59$ and $-0.59$ to $+1.54$ points), so we do not claim an accuracy gain.
+
+\subsection{Negation Handling}
+We also tried a separate rule that marks the words a negation applies to (\texttt{negation.py}). It corrects \textit{acha nahi tha}, but on its own it gives no gain on the test split: accuracy goes from 67.93\% to 67.65\% with three classes and stays at 80.70\% with two. Together with the fixer it reaches 69.06\% and 81.02\%. The 3-class gain is only just outside the margin of error ($+0.05$ to $+2.21$ points), the 2-class gain is within it, and we compared several systems on one split. We therefore left the rule out of the final system.
+
 \section{Discussion}
 \textbf{RQ1 (unknown tokens and fertility).} Neither algorithm produced unknown tokens. After cleaning, the text contains only ASCII characters, and every character appears in the training data, so any word can be built from known pieces. BPE has lower fertility than WordPiece at every vocabulary size (for example 1.685 vs.\ 1.807 at 1k and 1.127 vs.\ 1.142 at 16k). BPE also splits fewer words and produces longer tokens. The gap is largest at small vocabulary sizes and almost disappears at 16k.
 
 \textbf{RQ2 (vocabulary size).} Vocabulary size has a much bigger effect than the algorithm. Going from 1k to 16k cuts the share of split words from about 45\% to about 11\% for both algorithms. At 16k most common words, including many spelling variants, become single tokens.
 
-\textbf{RQ3 (spelling variants).} Both algorithms handle spelling variants poorly. Mean consistency is low (0.05 to 0.14) and falls as the vocabulary grows. The reason is that frequent variants such as \textit{nahi}, \textit{nahin}, \textit{nai} and \textit{nhi} each become their own whole-word token, so they share no pieces at all. WordPiece is slightly more consistent at 1k (0.14 vs.\ 0.10) because it splits more often, which leaves more shared pieces such as \textit{nahi} + \textit{\#\#n}. At larger sizes the two algorithms are almost the same. Subword tokenization alone therefore does not group spelling variants. A normalization step, such as phonetic or edit-distance normalization, would be needed for that.
+\textbf{RQ3 (spelling variants).} Both algorithms handle spelling variants poorly. Mean consistency is low (0.05 to 0.14) and falls as the vocabulary grows. The reason is that frequent variants such as \textit{nahi}, \textit{nahin}, \textit{nai} and \textit{nhi} each become their own whole-word token, so they share no pieces at all. WordPiece is slightly more consistent at 1k (0.14 vs.\ 0.10) because it splits more often, which leaves more shared pieces such as \textit{nahi} + \textit{\#\#n}. At larger sizes the two algorithms are almost the same. Subword tokenization alone therefore does not group spelling variants. This is why we added a separate spelling fixer (Section~\ref{sec:fixer}).
 
 \textbf{RQ4 (downstream effect).} The 1k tokenizers are clearly worse (about 59 macro F1), because short pieces carry less meaning. From 4k upward all tokenizers score between 62.6 and 63.4 macro F1, which is close to the word-level baseline (63.13). The best result is WordPiece-4k (63.37), but the differences between the 4k--16k tokenizers are small and come from one train/test split, so we do not treat them as significant.
 
-\textbf{Limitations.} We use one dataset, one random split and a simple linear classifier. The spelling-variant list is small and hand-made. WordPiece training in the \texttt{tokenizers} library is not fully deterministic: repeated runs change its macro F1 by up to about 0.15 points. BPE training gives identical results on every run. Results with transformer models may differ.
+\textbf{RQ5 (spelling fixer).} The fixer makes predictions more stable: in all twelve combinations of task, respelling source and respelling rate, fewer predictions change with it than without it. It does not make the classifier clearly more accurate on the original comments. Its main weakness is very common short words. These have many close neighbors, so some variants of \textit{nahi} stay separate and \textit{kya} is confused with \textit{kiya}.
+
+\textbf{Limitations.} We use one dataset, one random split and simple linear classifiers. The spelling-variant list is small and hand-made. The respellings in the robustness test are made by a program, not written by people. In addition, 75 of the 595 attested spelling pairs also appear in the development list of the fixer, so the attested results may be slightly optimistic. The rule-made results do not use this list. WordPiece training in the \texttt{tokenizers} library is not fully deterministic: repeated runs change its macro F1 by up to about 0.15 points. BPE training gives identical results on every run. Results with transformer models may differ.
 
 \section{Conclusion}
-On Roman Urdu, BPE gives slightly less fragmented tokenization than WordPiece, but the difference is small compared with the effect of vocabulary size. A vocabulary of 4k to 8k tokens is a good choice: it reaches baseline-level downstream performance with a compact vocabulary. Neither algorithm groups spelling variants, so Roman Urdu pipelines should combine subword tokenization with a spelling normalization step. For sentiment classification, character n-grams are a cheap way to make a model robust to spelling variation: combined with word n-grams they reach 80.70\% accuracy on positive vs.\ negative. Future work could test transformer models, more datasets and normalization before tokenization.
+On Roman Urdu, BPE gives slightly less fragmented tokenization than WordPiece, but the difference is small compared with the effect of vocabulary size. A vocabulary of 4k to 8k tokens is a good choice: it reaches baseline-level downstream performance with a compact vocabulary. Neither algorithm groups spelling variants. Our spelling fixer, learned from unlabeled text, closes part of this gap: with half of the respellable words respelled in attested spellings, changed 3-class predictions fall from 7.4\% to 3.2\%, with about the same accuracy on the original comments. For sentiment classification, character n-grams are a cheap way to make a model robust to spelling variation: combined with word n-grams they reach 80.70\% accuracy on positive vs.\ negative. Future work could add a hand-checked list for the most common words, test with respellings written by real people, and use transformer models and more datasets.
 
 All code and results are available at:\\ \url{https://github.com/QaziAbsaar/roman-urdu-subword-tokenizers}.
 

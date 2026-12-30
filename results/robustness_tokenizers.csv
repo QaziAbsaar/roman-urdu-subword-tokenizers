@@ -1,0 +1,5 @@
+algorithm,vocab_size,train_text,fertility,distinct_words,variant_consistency,variant_pairs_merged
+BPE,4000,raw,1.319,27749,0.066,0.0
+WordPiece,4000,raw,1.365,27749,0.071,0.0
+BPE,4000,normalized,1.27,20808,0.5,46.296
+WordPiece,4000,normalized,1.311,20808,0.5,46.296

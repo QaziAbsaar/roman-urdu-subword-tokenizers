@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Roman Urdu Tokenizer Demo</title>
+<title>Roman Urdu Comment Reader</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -22,6 +22,8 @@
   --wp-softer: #F8EEF5;
   --cut: #E0A100;
   --focus: #2F5BD3;
+  --pos: #1B7440;
+  --neg: #B0352B;
   --sans: "Schibsted Grotesk", system-ui, sans-serif;
   --mono: "Martian Mono", ui-monospace, monospace;
 }
@@ -31,9 +33,11 @@
     --bpe: #5CC3BC; --bpe-soft: #1D3E40; --bpe-softer: #182F33;
     --wp: #D98BC3; --wp-soft: #45263E; --wp-softer: #351F31;
     --cut: #F2B829; --focus: #8EA8FF;
+    --pos: #74CF93; --neg: #FF9C8F;
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--paper);
@@ -49,9 +53,91 @@ h1 {
   line-height: 1.02;
   letter-spacing: -0.03em;
   margin: 0 0 1rem;
-  max-width: 14ch;
+  max-width: 16ch;
 }
 .lede { color: var(--muted); max-width: 60ch; margin: 0 0 2.5rem; font-size: 1.0625rem; }
+
+h2.section {
+  font-weight: 800;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 5rem 0 0.75rem;
+}
+.section + .lede { margin-bottom: 1.5rem; }
+
+/* many comments */
+.batch label { display: block; font-weight: 700; margin-bottom: 0.5rem; }
+.batch textarea {
+  display: block;
+  width: 100%;
+  font: 400 1rem/1.6 var(--mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.8rem 1rem;
+  resize: vertical;
+}
+.batch textarea::placeholder { color: var(--muted); opacity: 1; }
+.hint { color: var(--muted); font-size: 0.9375rem; margin: 0.5rem 0 0; max-width: 65ch; }
+.file, .columns { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 1rem 0 0; }
+.file label, .columns label { margin: 0; }
+.file input, .columns select { font: inherit; font-size: 0.9375rem; color: var(--ink); max-width: 100%; }
+.columns select { background: var(--surface); border: 1px solid var(--muted); border-radius: 0.35rem; padding: 0.35rem 0.5rem; }
+.columns .check { font-weight: 400; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.25rem 0 0; }
+.actions button {
+  font: 700 1rem/1 var(--sans);
+  color: var(--ink);
+  background: transparent;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.8rem 1.1rem;
+  cursor: pointer;
+}
+.actions button[type=submit] { background: var(--ink); color: var(--paper); }
+.notice { margin: 1rem 0 0; max-width: 65ch; white-space: pre-line; }
+.notice:empty { display: none; }
+
+.outcome { margin-top: 2.5rem; }
+.outcome h3 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; margin: 0 0 1rem; }
+.outcome p { margin: 0 0 0.75rem; max-width: 65ch; }
+.totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin: 0 0 1.5rem; }
+.totals dt { font-weight: 700; }
+.totals dd { margin: 0; }
+.totals .share { font-weight: 800; font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.1; letter-spacing: -0.03em; }
+.totals .count { color: var(--muted); font-size: 0.9375rem; }
+.totals .bar { display: block; width: 100%; height: 0.5rem; margin-top: 0.6rem; }
+.Positive { color: var(--pos); }
+.Negative { color: var(--neg); }
+.bar .Positive { background: var(--pos); }
+.bar .Negative { background: var(--neg); }
+.bar .Neutral { background: var(--muted); }
+
+.filter { border: 0; padding: 0; margin: 2rem 0 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.filter legend { font-weight: 700; margin-bottom: 0.4rem; padding: 0; }
+.filter input { accent-color: var(--ink); margin: 0 0.4rem 0 0; }
+
+.comments { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.comments li {
+  display: grid;
+  grid-template-columns: 3rem 7rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.comments .n { color: var(--muted); }
+.comments .label { font-weight: 700; }
+.comments .body > * { overflow-wrap: anywhere; }
+.comments .body .fixed, .comments .body .gold { color: var(--muted); font-size: 0.9375rem; margin: 0.25rem 0 0; max-width: none; }
+mark {
+  color: var(--ink);
+  background: transparent;
+  font-weight: 700;
+  text-decoration: underline 2px var(--cut);
+  text-underline-offset: 0.2em;
+}
 
 /* input */
 .ask label { display: block; font-weight: 700; margin-bottom: 0.5rem; }
@@ -84,11 +170,10 @@ h1 {
 /* verdict */
 .verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 3rem 0 0; }
 .verdict:empty { display: none; }
-.verdict h2 { font-size: 1rem; font-weight: 500; color: var(--muted); margin: 0 0 0.35rem; }
+.verdict h3 { font-size: 1rem; font-weight: 500; color: var(--muted); margin: 0 0 0.35rem; }
 .verdict .label { font-weight: 800; font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1; letter-spacing: -0.03em; margin: 0 0 0.5rem; }
 .verdict p { margin: 0; color: var(--muted); font-size: 0.9375rem; max-width: 34ch; }
-.verdict .main { border-left: 4px solid var(--ink); padding-left: 1rem; }
-.verdict .side { border-left: 4px solid var(--line); padding-left: 1rem; }
+.verdict .fixed { margin-top: 0.5rem; overflow-wrap: anywhere; }
 
 /* legend */
 .legend { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 3rem 0 1rem; color: var(--muted); font-size: 0.9375rem; }
@@ -146,6 +231,10 @@ h1 {
   .matrix { grid-template-columns: 1fr; }
   .colhead { display: none; }
   .verdict { grid-template-columns: 1fr; gap: 1.5rem; }
+  .totals { gap: 1rem; }
+  .totals .share { font-size: 1.6rem; }
+  .comments li { grid-template-columns: 2.25rem minmax(0, 1fr); }
+  .comments .body { grid-column: 2; }
   .cell { padding-left: 0; padding-right: 0; }
   .ask input { font-size: 1.05rem; }
   .rowhead { border-bottom: none; padding-bottom: 0; display: flex; gap: 0.6rem; align-items: baseline; }
@@ -161,8 +250,34 @@ h1 {
 </head>
 <body>
 <main class="page">
-  <h1>Roman Urdu, cut two ways</h1>
-  <p class="lede">Type a sentence the way you would text it. Each row shows how BPE and WordPiece split it into pieces at a different vocabulary size, and what sentiment a simple classifier trained on those pieces predicts. The verdict above the grid comes from our best classifier.</p>
+  <h1>What are your customers saying?</h1>
+  <p class="lede">Paste comments written in Roman Urdu. We fix the spelling, then label each comment Positive, Neutral or Negative and count them.</p>
+
+  <form class="batch" id="batch">
+    <label for="comments">Your comments, one per line</label>
+    <textarea id="comments" rows="8" spellcheck="false" aria-describedby="limits"
+              placeholder="delivery bohat late thi&#10;kapra acha hai, shukriya"></textarea>
+    <p class="hint" id="limits">Up to 2,000 comments, 500 characters each. Emoji and Urdu script are ignored.</p>
+    <div class="file">
+      <label for="file">Or choose a .txt or .csv file</label>
+      <input id="file" type="file" accept=".txt,.csv,text/plain,text/csv">
+    </div>
+    <div class="columns" id="columns" hidden>
+      <label for="column">Column with the comments</label>
+      <select id="column"></select>
+      <label class="check"><input id="heading" type="checkbox"> First row is a heading</label>
+    </div>
+    <div class="actions">
+      <button type="submit">Label comments</button>
+      <button type="button" id="sample">Load sample comments</button>
+    </div>
+    <p class="notice" id="notice" role="status"></p>
+  </form>
+
+  <section class="outcome" id="outcome" aria-label="Results" hidden></section>
+
+  <h2 class="section">Look at one sentence</h2>
+  <p class="lede">The same model labels one sentence. Below it, each row shows how BPE and WordPiece cut the sentence, as typed, at a different vocabulary size, and what a simple classifier trained on those pieces predicts.</p>
 
   <form class="ask" onsubmit="return false">
     <label for="text">Your sentence</label>
@@ -209,6 +324,19 @@ const el = (tag, cls, text) => {
   return e;
 };
 
+// The fixed text, with the respelled words marked. parts: [text, original spelling or null]
+function fixedText(parts) {
+  const p = el("p", "fixed");
+  if (!parts.some(([, was]) => was)) { p.textContent = "No spelling changed"; return p; }
+  p.append("Spelling fixed: ");
+  for (const [text, was] of parts) {
+    const node = was ? el("mark", "", text) : text;
+    if (was) node.title = `was: ${was}`;
+    p.append(node);
+  }
+  return p;
+}
+
 async function run() {
   const id = ++latest;
   let data;
@@ -226,15 +354,16 @@ async function run() {
 
 function renderVerdict(v) {
   if (!v["2-class"]) { verdict.replaceChildren(); return; }
-  const block = (cls, title, task, note) => {
-    const d = el("div", cls);
-    d.append(el("h2", "", title), el("div", "label", v[task].label),
-             el("p", "", `${note}, ${Math.round(v[task].accuracy)}% accurate on comments it has not seen.`));
+  const block = (title, task) => {
+    const d = el("div");
+    d.append(el("h3", "", title), el("div", "label", v[task].label),
+             el("p", "", `${Math.round(v[task].accuracy)}% accurate on comments it has not seen.`),
+             fixedText(v[task].fixed));
     return d;
   };
   verdict.replaceChildren(
-    block("main", "Positive or negative", "2-class", "Best model"),
-    block("side", "With neutral as a third option", "3-class", "Same model"));
+    block("Positive or negative", "2-class"),
+    block("With neutral as a third option", "3-class"));
 }
 
 function render(data) {
@@ -280,6 +409,211 @@ function cell(r, nWords) {
 }
 
 run();
+
+// ---------------- many comments ----------------
+const MAX_COMMENTS = 2000, MAX_CHARS = 500, MAX_FILE = 20_000_000;  // the server checks the first two again
+const box = document.getElementById("comments");
+const notice = document.getElementById("notice");
+const outcome = document.getElementById("outcome");
+const file = document.getElementById("file");
+const columns = document.getElementById("columns");
+const column = document.getElementById("column");
+const heading = document.getElementById("heading");
+let latestBatch = 0, table = [], fileName = "";
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Splits the box into comments and says which lines were left out.
+function readLines() {
+  const comments = [], long = [], extra = [];
+  let blank = 0;
+  box.value.split("\n").forEach((line, i) => {
+    if (!line.trim()) blank++;
+    else if ([...line].length > MAX_CHARS) long.push(i + 1);
+    else if (comments.length === MAX_COMMENTS) extra.push(i + 1);
+    else comments.push(line);
+  });
+  const left = [];
+  if (long.length) {
+    const lines = long.slice(0, 5).join(", ") + (long.length > 5 ? " and others" : "");
+    left.push(`${plural(long.length, "comment")} left out: over ${MAX_CHARS} characters (line ${lines}).`);
+  }
+  if (extra.length) {
+    left.push(`${plural(extra.length, "comment")} left out: over the limit of ${MAX_COMMENTS} (from line ${extra[0]}).`);
+  }
+  if (blank && comments.length) left.push(`${plural(blank, "blank line")} skipped.`);
+  return { comments, left };
+}
+
+async function label(url, options, left) {
+  const id = ++latestBatch;
+  notice.textContent = "Labelling…";
+  let data, error;
+  try {
+    const res = await fetch(url, options);
+    if (res.ok) data = await res.json();
+    else error = await res.text();
+  } catch {
+    error = "The demo server is not responding. Start it with python demo.py, then try again.";
+  }
+  if (id !== latestBatch) return;
+  if (error) {
+    outcome.hidden = true;
+    notice.textContent = [error, ...left].join("\n");
+    return;
+  }
+  notice.textContent = [`${plural(data.labelled, "comment")} labelled.`, ...left].join("\n");
+  renderBatch(data);
+  return data;
+}
+
+document.getElementById("batch").addEventListener("submit", e => {
+  e.preventDefault();
+  const { comments, left } = readLines();
+  if (!comments.length) {
+    latestBatch++;
+    outcome.hidden = true;
+    notice.textContent = ["There are no comments to label. Paste some, or load the sample.", ...left].join("\n");
+    return;
+  }
+  label("/api/batch", { method: "POST", body: JSON.stringify({ comments }) }, left);
+});
+
+async function loadSample() {
+  columns.hidden = true;
+  file.value = "";
+  const data = await label("/api/sample", {}, []);
+  if (data) box.value = data.rows.map(r => r.text).join("\n");
+}
+document.getElementById("sample").addEventListener("click", loadSample);
+if (new URLSearchParams(location.search).has("sample")) loadSample();
+
+function renderBatch(data) {
+  const totals = el("dl", "totals");
+  for (const { label, count, percent } of data.summary) {
+    const group = el("div");
+    const share = el("dd", "share", `${percent.toFixed(1)}%`);
+    const bar = el("dd", "bar"); const fill = el("span", label); fill.style.width = `${percent}%`; bar.append(fill);
+    group.append(el("dt", label, label), share, el("dd", "count", plural(count, "comment")), bar);
+    totals.append(group);
+  }
+  const wrong = Math.round((100 - data.accuracy) / 10);
+  const nodes = [el("h3", "", `Summary of ${plural(data.labelled, "comment")}`), totals,
+    el("p", "", `Expect roughly ${wrong} in 10 labels to be wrong. On test comments from our dataset, ` +
+      `${data.accuracy.toFixed(1)}% of the labels were right. Your comments may differ, so read a few yourself.`)];
+  if (data.matches !== undefined) {
+    nodes.push(el("p", "", `Sample: the model matches the dataset label for ${data.matches} of ${data.total}. ` +
+      "It was not trained on these comments."));
+  }
+  const unread = data.total - data.labelled;
+  if (unread) {
+    nodes.push(el("p", "", `${plural(unread, "comment")} not labelled and not counted: no Roman letters to read.`));
+  }
+
+  const list = el("ol", "comments");
+  const items = data.rows.map((r, i) => {
+    const li = el("li"), body = el("div", "body");
+    body.append(el("div", "", r.text));
+    if (r.label) body.append(fixedText(r.fixed));
+    if (r.dataset_label) {
+      body.append(el("div", "gold", `Dataset label: ${r.dataset_label} (${r.dataset_label === r.label ? "same" : "different"})`));
+    }
+    li.append(el("span", "n", i + 1), el("span", "label " + (r.label || ""), r.label || "Not labelled"), body);
+    return li;
+  });
+  list.append(...items);
+
+  const filter = el("fieldset", "filter");
+  filter.append(el("legend", "", "Show"));
+  const choices = [["All", data.total], ...data.summary.map(s => [s.label, s.count])];
+  if (unread) choices.push(["Not labelled", unread]);
+  for (const [name, count] of choices) {
+    const choice = el("label"), radio = el("input");
+    radio.type = "radio"; radio.name = "show"; radio.checked = name === "All";
+    radio.addEventListener("change", () => items.forEach((li, i) => {
+      li.hidden = name !== "All" && (data.rows[i].label || "Not labelled") !== name;
+    }));
+    choice.append(radio, `${name} (${count})`);
+    filter.append(choice);
+  }
+  nodes.push(filter, el("p", "hint", "Underlined words were respelled. The fixer makes mistakes too, for example with names and English words."), list);
+  outcome.replaceChildren(...nodes);
+  outcome.hidden = false;
+}
+
+// ---------------- files ----------------
+// Comma-separated text to rows of cells. Quoted cells may hold commas, line breaks and "" for a quote.
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  const endCell = () => { row.push(cell.replace(/\s+/g, " ").trim()); cell = ""; };
+  const endRow = () => { endCell(); if (row.some(c => c)) rows.push(row); row = []; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    }
+    else if (c === '"' && !cell.trim()) { cell = ""; quoted = true; }
+    else if (c === ",") endCell();
+    else if (c === "\n") endRow();
+    else cell += c;
+  }
+  endRow();
+  return { rows, broken: quoted };
+}
+
+function fillFromTable(warning) {
+  const cells = table.slice(heading.checked ? 1 : 0).map(r => r[column.value] || "");
+  const comments = cells.filter(c => c), empty = cells.length - comments.length;
+  box.value = comments.join("\n");
+  notice.textContent = `${plural(comments.length, "comment")} read from ${fileName}.` +
+    (empty ? ` ${plural(empty, "row")} had nothing in this column.` : "") +
+    " Check the column, then press Label comments." + (typeof warning === "string" ? warning : "");
+}
+column.addEventListener("change", fillFromTable);
+heading.addEventListener("change", fillFromTable);
+
+file.addEventListener("click", () => { file.value = ""; });  // so the same file can be chosen again
+file.addEventListener("change", async () => {
+  const chosen = file.files[0];
+  if (!chosen) return;
+  latestBatch++;
+  columns.hidden = true;
+  outcome.hidden = true;
+  if (chosen.size > MAX_FILE) { notice.textContent = "This file is too large. The limit is 20 MB."; return; }
+  const text = (await chosen.text()).replace(/\r\n?/g, "\n");
+  if (text.includes("\0")) {
+    notice.textContent = "This is not a plain text file. Save it as .csv or .txt (UTF-8) and try again.";
+    return;
+  }
+  fileName = chosen.name;
+  if (!/\.csv$/i.test(chosen.name)) {
+    box.value = text.replace(/\n+$/, "");
+    notice.textContent = `${plural(box.value ? box.value.split("\n").length : 0, "line")} read from ${fileName}. Press Label comments.`;
+    return;
+  }
+  const { rows, broken } = parseCsv(text);
+  if (!rows.length) { box.value = ""; notice.textContent = "This file is empty."; return; }
+  table = rows;
+  const width = rows.reduce((n, r) => Math.max(n, r.length), 0);
+  const names = /^(text|comments?|reviews?|messages?|feedback)$/i;
+  const named = rows[0].findIndex(c => names.test(c));
+  const size = i => rows.reduce((n, r) => n + (r[i] || "").length, 0);
+  column.replaceChildren();
+  let best = 0;
+  for (let i = 0; i < width; i++) {
+    const option = el("option", "", `${i + 1}: ${(rows[0][i] || "(empty)").slice(0, 40)}`);
+    option.value = i;
+    column.append(option);
+    if (size(i) > size(best)) best = i;
+  }
+  column.value = named >= 0 ? named : best;
+  heading.checked = named >= 0;
+  columns.hidden = false;
+  fillFromTable(broken ? " Warning: a quote in this file is never closed, so some rows may be joined together." : "");
+});
 </script>
 </body>
 </html>
